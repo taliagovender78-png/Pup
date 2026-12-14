@@ -16,12 +16,18 @@ jobs:
           java-version: '17'
       - name: Accept Android licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-      - name: Unzip project
-        run: unzip -q PocketPup.zip
-      - name: Build
-        working-directory: PocketPup
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Find and build project
+        run: |
+          echo "Files in repo:"; ls -la
+          for z in *.zip; do if [ -f "$z" ]; then unzip -q -o "$z"; fi; done
+          G=$(find . -name gradlew -not -path './.git/*' | head -n 1)
+          if [ -z "$G" ]; then echo "No project found. Upload the zip."; exit 1; fi
+          cd "$(dirname "$G")"
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
       - name: Publish APK
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "apk-${{ github.run_number }}" PocketPup/app/build/outputs/apk/debug/app-debug.apk --title "Pocket Pup build ${{ github.run_number }}" --notes "Debug APK"
+        run: |
+          APK=$(find . -name app-debug.apk | head -n 1)
+          gh release create "apk-${{ github.run_number }}" "$APK" --title "Pocket Pup build ${{ github.run_number }}" --notes "Debug APK"
